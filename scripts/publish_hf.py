@@ -142,6 +142,9 @@ Designed to perform strongly in **both**:
 1. **Searchless (0-search / 1-ply) play:** **~{sl_elo.get('elo', 2150)} ± {sl_elo.get('ci95', 108)} Elo** vs. Stockfish 17.1, with **100.0% raw unmasked legal move rate** and **70.2% full solve rate** on held-out Lichess tactical puzzles.
 2. **PUCT MCTS (Policy + WDL Value):** **~{m100_elo.get('elo', 2475)} ± {m100_elo.get('ci95', 128)} Elo** at 100 simulations and **~{m400_elo.get('elo', 2835)} ± {m400_elo.get('ci95', 215)} Elo** at 400 simulations vs. Stockfish 17.1.
 
+- **Source Code, Training Pipeline, UCI & Web UI (GitHub):** [azygoss/chess-transformer](https://github.com/azygoss/chess-transformer)
+- **Open-Source Dataset (36.94M positions, CC0-1.0):** [{dataset_repo_id}](https://huggingface.co/datasets/{dataset_repo_id})
+
 ---
 
 ## Model Architecture

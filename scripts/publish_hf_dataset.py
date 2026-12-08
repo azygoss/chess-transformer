@@ -214,6 +214,9 @@ A curated, leak-free, GPU-ready chess training and evaluation dataset containing
 
 Built from public-domain Lichess databases and used to train **[`{model_repo_id}`](https://huggingface.co/{model_repo_id})** (9.24M-parameter Board Transformer, ~2,150 Elo Searchless / ~2,835 Elo MCTS-400).
 
+- **Training & Evaluation Code (GitHub):** [azygoss/chess-transformer](https://github.com/azygoss/chess-transformer)
+- **Pretrained Model Weights (Hugging Face, MIT):** [{model_repo_id}](https://huggingface.co/{model_repo_id})
+
 ---
 
 ## Dataset Splits & Files
