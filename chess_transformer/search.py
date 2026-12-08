@@ -98,6 +98,10 @@ class ChessEngine:
     def from_checkpoint(
         cls, ckpt_path: str, device: str = "cuda", use_ema: bool = True, use_fp16: bool = True
     ) -> "ChessEngine":
+        if ckpt_path.endswith(".safetensors"):
+            import os
+            config_path = os.path.join(os.path.dirname(os.path.abspath(ckpt_path)), "config.json")
+            return cls.from_safetensors(ckpt_path, config_path, device=device, use_fp16=use_fp16)
         ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         cfg = ChessTransformerConfig.from_dict(ckpt["config"])
         model = ChessTransformer(cfg)

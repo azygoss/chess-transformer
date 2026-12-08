@@ -2,7 +2,8 @@
 
 A **9.24M-parameter** dual-head 64-square Board Transformer trained on **36.94M public Lichess positions** (30.01M Stockfish cloud evaluations + 6.93M Lichess tactical puzzles) over 7 hours on a single NVIDIA Tesla T4 (`73.62M` position-steps). Designed to excel at **both** **Searchless (0-search / 1-ply)** play and **PUCT MCTS**.
 
-- **Private Model Weights (Hugging Face):** `https://huggingface.co/azygod/chess-transformer-9m`
+- **Open-Source Model Weights (Hugging Face, MIT):** `https://huggingface.co/azygod/chess-transformer-9m`
+- **Open-Source Dataset (Hugging Face, CC0-1.0):** `https://huggingface.co/datasets/azygod/chess-transformer-37m`
 
 ## Architecture
 
