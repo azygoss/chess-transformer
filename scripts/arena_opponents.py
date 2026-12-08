@@ -145,117 +145,6 @@ def run_match(
     }
 
 
-def record_stockfish_showcase_game(engine: ChessEngine, sf_path: str, sf_elo: int = 2400, sims: int = 400) -> Dict:
-    """Play up to 6 games vs Stockfish 17.1 and return the cleanest, sharpest ChessTransformer win with full telemetry."""
-    sf = chess.engine.SimpleEngine.popen_uci(sf_path)
-    sf.configure({"UCI_LimitStrength": True, "UCI_Elo": sf_elo, "Threads": 2, "Hash": 64})
-
-    best_game = None
-    openings = [
-        ["e2e4", "c7c5"],        # Sicilian
-        ["e2e4", "e7e5"],        # Open Game
-        ["d2d4", "g8f6"],        # Indian
-        ["d2d4", "d7d5"],        # Queen's Gambit
-    ]
-
-    try:
-        for idx, op in enumerate(openings):
-            board = chess.Board()
-            engine.clear_cache()
-            frames = [{
-                "ply": 0,
-                "fen": board.fen(),
-                "san": "",
-                "uci": "",
-                "mover": "",
-                "wdl_white": [0.29, 0.46, 0.25],
-                "cp_white": 20,
-                "comment": "Starting Position",
-            }]
-            for u in op:
-                mv = chess.Move.from_uci(u)
-                san = board.san(mv)
-                board.push(mv)
-                res_eval = engine.searchless(board)
-                w, d, l = res_eval.wdl
-                if board.turn == chess.BLACK:
-                    wdl_w = [round(l, 3), round(d, 3), round(w, 3)]
-                    cp_w = round(-res_eval.cp_est)
-                else:
-                    wdl_w = [round(w, 3), round(d, 3), round(l, 3)]
-                    cp_w = round(res_eval.cp_est)
-                frames.append({
-                    "ply": board.ply(),
-                    "fen": board.fen(),
-                    "san": san,
-                    "uci": mv.uci(),
-                    "mover": "ChessTransformer" if board.turn == chess.BLACK else f"Stockfish {sf_elo}",
-                    "wdl_white": wdl_w,
-                    "cp_white": cp_w,
-                    "is_capture": False,
-                    "is_check": board.is_check(),
-                })
-
-            while not board.is_game_over(claim_draw=True) and board.ply() < 140:
-                if board.turn == chess.WHITE:
-                    res = engine.mcts(board, num_simulations=sims)
-                    mv = res.best_move
-                    w, d, l = res.wdl
-                    wdl_w = [round(w, 3), round(d, 3), round(l, 3)]
-                    cp_w = round(res.cp_est)
-                    mover = "ChessTransformer"
-                else:
-                    sf_res = sf.play(board, chess.engine.Limit(time=0.05))
-                    mv = sf_res.move
-                    mover = f"Stockfish {sf_elo}"
-                    wdl_w = None
-                    cp_w = None
-
-                is_cap = board.is_capture(mv)
-                san = board.san(mv)
-                board.push(mv)
-
-                if wdl_w is None:
-                    ev = engine.searchless(board)
-                    w, d, l = ev.wdl
-                    wdl_w = [round(w, 3), round(d, 3), round(l, 3)]
-                    cp_w = round(ev.cp_est)
-
-                frames.append({
-                    "ply": board.ply(),
-                    "fen": board.fen(),
-                    "san": san,
-                    "uci": mv.uci(),
-                    "mover": mover,
-                    "wdl_white": wdl_w,
-                    "cp_white": cp_w,
-                    "is_capture": is_cap,
-                    "is_check": board.is_check(),
-                })
-
-            outcome = board.outcome(claim_draw=True)
-            if outcome and outcome.winner == chess.WHITE:
-                term = outcome.termination.name
-                game_obj = {
-                    "white": "ChessTransformer-9.2M (MCTS-400)",
-                    "black": f"Stockfish 17.1 ({sf_elo} Elo)",
-                    "result": "1-0",
-                    "termination": term,
-                    "total_plies": board.ply(),
-                    "frames": frames,
-                }
-                print(f"[showcase] Found clean WIN vs Stockfish {sf_elo}: {board.ply()} plies ({term})!", flush=True)
-                # Prefer a sharp checkmate under 100 plies
-                if best_game is None or (term == "CHECKMATE" and board.ply() < best_game["total_plies"]):
-                    best_game = game_obj
-                if term == "CHECKMATE" and board.ply() <= 90:
-                    break
-    finally:
-        sf.quit()
-
-    return best_game
-
-
 def main():
     ckpt = "/home/ubuntu/repos/chess-transformer/checkpoints/stage2_latest.pt"
     engine = ChessEngine.from_checkpoint(ckpt, device="cuda", use_ema=True, use_fp16=True)
@@ -290,15 +179,6 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"[arena] Saved head-to-head results to {out_path}", flush=True)
-
-    # 4. Record dramatic Stockfish 17.1 showcase win for HyperFrames video
-    sf_path = "/home/ubuntu/tools/stockfish/stockfish/stockfish-ubuntu-x86-64-avx2"
-    showcase = record_stockfish_showcase_game(engine, sf_path, sf_elo=2400, sims=400)
-    if showcase is not None:
-        sc_path = "/home/ubuntu/repos/chess-transformer/results/showcase_stockfish_game.json"
-        with open(sc_path, "w", encoding="utf-8") as f:
-            json.dump(showcase, f, indent=2)
-        print(f"[showcase] Saved showcase game to {sc_path}", flush=True)
 
 
 if __name__ == "__main__":
