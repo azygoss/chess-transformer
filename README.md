@@ -21,15 +21,15 @@ Engineered to excel at **both**:
 
 ## Annotated Match Showcase (Stockfish 19 Full-Strength Review)
 
-**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 17.1 (2400 Elo) — 1–0 (Checkmate in 30 moves)**  
-Reviewed by **Stockfish 19 (full strength, depth 20)**: **95.5% accuracy** for ChessTransformer-9.2M (`1 !! Brilliant` on `22. Rxh7!!`, `19 ★ Best`, `0 ? Mistakes`, `0 ?? Blunders`) vs. **89.9%** for Stockfish 2400.
+**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 19 (2600 Elo) — 1–0 (Checkmate in 68 moves)**  
+Reviewed by **Stockfish 19 (full strength, depth 20)**: **94.0% accuracy** for ChessTransformer-9.2M (`3 !! Brilliant`, `45 ★ Best`, `8 ✓ Excellent`, `0 ?? Blunders`) vs. **92.2%** for Stockfish 19 (2600).
 
 <p align="center">
-  <a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4">
-    <img src="assets/sf19_showcase_preview.png" alt="ChessTransformer-9.2M vs Stockfish — Stockfish 19 Game Review (Click to watch 60fps MP4)" width="820">
+  <a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_win_vs_sf19_2600.mp4">
+    <img src="assets/sf19_showcase_preview.png" alt="ChessTransformer-9.2M vs Stockfish 19 (2600 Elo) — Checkmate Win (Click to watch 60fps MP4)" width="820">
   </a>
   <br>
-  <em>Click the preview above to watch the 60fps 1080p Stockfish 19 annotated match video (<a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4">direct MP4</a>).</em>
+  <em>Click the preview above to watch the 60fps 1080p Stockfish 19 annotated match video (<a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_win_vs_sf19_2600.mp4">direct MP4</a>).</em>
 </p>
 
 ---

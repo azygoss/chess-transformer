@@ -158,11 +158,11 @@ Designed to perform strongly in **both**:
 
 ## Annotated Match Showcase (Stockfish 19 Full-Strength Review)
 
-**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 17.1 (2400 Elo) — 1–0 (Checkmate in 30 moves)**  
-Reviewed by **Stockfish 19 (full strength, depth 20)**: **95.5% accuracy** (`1 !! Brilliant` on `22. Rxh7!!`, `19 ★ Best`, `0 ? Mistakes`, `0 ?? Blunders`) vs. **89.9%** for Stockfish 2400.
+**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 19 (2600 Elo) — 1–0 (Checkmate in 68 moves)**  
+Reviewed by **Stockfish 19 (full strength, depth 20)**: **94.0% accuracy** (`3 !! Brilliant`, `45 ★ Best`, `8 ✓ Excellent`, `0 ?? Blunders`) vs. **92.2%** for Stockfish 19 (2600).
 
 <video controls playsinline width="820">
-  <source src="https://huggingface.co/{repo_id}/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4" type="video/mp4">
+  <source src="https://huggingface.co/{repo_id}/resolve/main/assets/chesstransformer_win_vs_sf19_2600.mp4" type="video/mp4">
 </video>
 
 ---
@@ -374,13 +374,13 @@ def main():
     if args.showcase_video and os.path.exists(args.showcase_video):
         assets_dst = os.path.join(args.export_dir, "assets")
         os.makedirs(assets_dst, exist_ok=True)
-        shutil.copy2(args.showcase_video, os.path.join(assets_dst, "chesstransformer_vs_stockfish_sf19.mp4"))
+        shutil.copy2(args.showcase_video, os.path.join(assets_dst, "chesstransformer_win_vs_sf19_2600.mp4"))
 
     api.upload_folder(
         folder_path=args.export_dir,
         repo_id=repo_id,
         repo_type="model",
-        commit_message="Update benchmarks with Stockfish 19 tournament results, neural arena table, and Stockfish 19 annotated match showcase video",
+        commit_message="Update showcase video to Stockfish 19 (2600 Elo) 68-move checkmate win",
     )
     visibility = "private" if args.private else "PUBLIC"
     print(f"[hf] Successfully uploaded {visibility} model to https://huggingface.co/{repo_id}", flush=True)
