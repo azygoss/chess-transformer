@@ -224,12 +224,22 @@ Reviewed by **Stockfish 19 (full strength, depth 20)**: **94.0% accuracy** (`3 !
 | **Searchless Chess 270M** (Google DeepMind, 30× larger) | Searchless (1-ply) | `+0 =5 -3` | **31.2%** |
 | **Searchless Chess 270M** (Google DeepMind, 30× larger) | MCTS-200 | `+0 =4 -4` | **25.0%** |
 
-### 4. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
+### 4. Frontier LLM Arena — Claude 5.5 (Balanced White/Black, 6 Games Each)
+Evaluated in **Searchless (0 search, single forward pass)** mode against Anthropic's Claude 5.5 family with `thinking={{"type": "adaptive"}}` and `effort="low"` across 3 standard openings (3 White + 3 Black per model, legal-move list provided in prompt):
+
+| Opponent (Anthropic API) | Record (`+W =D -L`) | Score | Avg Length (Plies) | Illegal Attempts | Opponent Latency | Our Latency |
+|---|---:|---:|---:|---:|---:|---:|
+| **Claude Haiku 5.5** (`claude-haiku-5-5`) | **`+6 =0 -0`** (6 mates) | **100.0%** | 40.8 | 2 | 5,105 ms/move | 22.5 ms/move |
+| **Claude Sonnet 5.5** (`claude-sonnet-5-5`) | **`+6 =0 -0`** (6 mates) | **100.0%** | 49.5 | 0 | 5,543 ms/move | 18.9 ms/move |
+| **Claude Opus 5.5** (`claude-opus-5-5`) | **`+6 =0 -0`** (6 mates) | **100.0%** | 87.5 | 0 | 4,160 ms/move | 17.8 ms/move |
+| **Total (18 games)** | **`+18 =0 -0`** (18 checkmates) | **100.0%** | 59.3 | **2** | ~4.9 s/move | ~19.7 ms/move |
+
+### 5. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
 | Puzzle Rating | Searchless Full Solve (`n=200`) | Searchless 1st Move | MCTS-100 Full Solve (`n=40`) | MCTS-100 1st Move |
 |---|---:|---:|---:|---:|
 {chr(10).join(puzzle_rows)}
 
-### 5. Inference Speed (Tesla T4 FP16)
+### 6. Inference Speed (Tesla T4 FP16)
 | Batch / Mode | Latency | Throughput |
 |---|---:|---:|
 | Batch 1 (Searchless) | `{spd.get('gpu_fp16_bs1', {}).get('ms_per_batch', 15.46):.2f} ms` | `{spd.get('gpu_fp16_bs1', {}).get('pos_per_sec', 64.7):.1f} pos/s` |
