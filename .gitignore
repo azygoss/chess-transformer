@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+checkpoints/
+hf_export/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.zst
+*.log
+.DS_Store

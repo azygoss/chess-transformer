@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChessTransformer 9.2M — Searchless & MCTS</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --border: #262b38;
+    --text: #e6e9f2;
+    --muted: #8b93a7;
+    --accent: #4f8cff;
+    --light-sq: #ebecd0;
+    --dark-sq: #739552;
+    --sel-sq: #f5f682;
+    --last-sq: #baca44;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+  }
+  .container {
+    display: grid;
+    grid-template-columns: 36px 560px 340px;
+    gap: 16px;
+    align-items: start;
+    max-width: 980px;
+  }
+  @media (max-width: 980px) {
+    .container { grid-template-columns: 1fr; justify-items: center; }
+    .eval-bar { display: none; }
+  }
+  .eval-bar {
+    width: 32px;
+    height: 560px;
+    background: #222;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    position: relative;
+  }
+  .eval-black { background: #262626; transition: height 0.35s ease; }
+  .eval-draw  { background: #6b7280; transition: height 0.35s ease; }
+  .eval-white { background: #f3f4f6; transition: height 0.35s ease; flex: 1; }
+  .eval-label {
+    position: absolute;
+    width: 100%;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 0;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+  }
+  .board {
+    width: 560px;
+    height: 560px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    user-select: none;
+  }
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 46px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .sq.light { background: var(--light-sq); }
+  .sq.dark  { background: var(--dark-sq); }
+  .sq.selected { background: var(--sel-sq) !important; }
+  .sq.last-move { background: var(--last-sq) !important; }
+  .sq.legal::after {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.22);
+    position: absolute;
+  }
+  .sq.legal.has-piece::after {
+    width: 62px;
+    height: 62px;
+    background: transparent;
+    border: 5px solid rgba(0, 0, 0, 0.25);
+  }
+  .piece-w { color: #ffffff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+  .piece-b { color: #111111; text-shadow: 0 1px 1px rgba(255,255,255,0.25); }
+  .coord-f { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 600; opacity: 0.7; }
+  .coord-r { position: absolute; top: 2px; left: 4px; font-size: 11px; font-weight: 600; opacity: 0.7; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 18px; font-weight: 700; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  select, button {
+    background: #232836;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.1); }
+  .status {
+    padding: 8px 10px;
+    background: #10131a;
+    border-radius: 6px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+  }
+  .wdl-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .moves-box {
+    max-height: 150px;
+    overflow-y: auto;
+    background: #10131a;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="eval-bar" title="Win / Draw / Loss (White perspective)">
+    <div id="evalBlack" class="eval-black" style="height: 30%"></div>
+    <div id="evalDraw" class="eval-draw" style="height: 40%"></div>
+    <div id="evalWhite" class="eval-white"></div>
+    <div id="evalLabel" class="eval-label" style="top: 4px">0.0</div>
+  </div>
+
+  <div id="board" class="board"></div>
+
+  <div class="panel">
+    <div>
+      <h1>ChessTransformer 9.2M</h1>
+      <div id="modelMeta" class="sub">12-Layer 2D-RoPE Board Transformer • Policy + WDL</div>
+    </div>
+
+    <div class="row">
+      <div style="flex:1">
+        <label>Engine Mode</label>
+        <select id="modeSel" style="width:100%">
+          <option value="mcts" selected>MCTS (PUCT + Value)</option>
+          <option value="searchless">Searchless (1-ply)</option>
+        </select>
+      </div>
+      <div style="width:110px">
+        <label>Simulations</label>
+        <select id="simsSel" style="width:100%">
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="200" selected>200</option>
+          <option value="400">400</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="primary" onclick="newGame('w')">Play White</button>
+      <button onclick="newGame('b')">Play Black</button>
+      <button onclick="engineMove()">AI Move</button>
+      <button onclick="flipBoard()">Flip</button>
+    </div>
+
+    <div id="status" class="status">Your turn (White)</div>
+
+    <div>
+      <div class="wdl-row">
+        <span id="wdlText">W: 27% | D: 46% | L: 27%</span>
+        <span id="perfText">—</span>
+      </div>
+    </div>
+
+    <div>
+      <label>Top Candidate Moves</label>
+      <table>
+        <thead><tr><th>Move</th><th>Policy</th><th>Visits</th><th>Q</th></tr></thead>
+        <tbody id="topMovesBody"><tr><td colspan="4" style="color:var(--muted)">Make a move to inspect</td></tr></tbody>
+      </table>
+    </div>
+
+    <div>
+      <label>Move History</label>
+      <div id="movesBox" class="moves-box">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const PIECE_GLYPH = {
+  P: "♙", N: "♘", B: "♗", R: "♖", Q: "♕", K: "♔",
+  p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚"
+};
+
+let fen = START_FEN;
+let legalMoves = [];
+let selectedSq = null;
+let lastMove = null;
+let flipped = false;
+let playerColor = "w";
+let historySans = [];
+let busy = false;
+
+function parseFenBoard(f) {
+  const rows = f.split(" ")[0].split("/");
+  const grid = {};
+  for (let r = 0; r < 8; r++) {
+    let file = 0;
+    for (const ch of rows[r]) {
+      if (ch >= "1" && ch <= "8") file += parseInt(ch, 10);
+      else {
+        const sq = "abcdefgh"[file] + (8 - r);
+        grid[sq] = ch;
+        file++;
+      }
+    }
+  }
+  return grid;
+}
+
+function currentTurn() { return fen.split(" ")[1]; }
+
+function renderBoard() {
+  const el = document.getElementById("board");
+  el.innerHTML = "";
+  const grid = parseFenBoard(fen);
+  const legalTargets = new Set(
+    selectedSq ? legalMoves.filter(m => m.startsWith(selectedSq)).map(m => m.slice(2, 4)) : []
+  );
+
+  for (let rowIdx = 0; rowIdx < 8; rowIdx++) {
+    for (let colIdx = 0; colIdx < 8; colIdx++) {
+      const rank = flipped ? rowIdx + 1 : 8 - rowIdx;
+      const fileIdx = flipped ? 7 - colIdx : colIdx;
+      const sqName = "abcdefgh"[fileIdx] + rank;
+      const isLight = (fileIdx + rank) % 2 === 1;
+      const sq = document.createElement("div");
+      sq.className = "sq " + (isLight ? "light" : "dark");
+      if (sqName === selectedSq) sq.classList.add("selected");
+      if (lastMove && (sqName === lastMove.slice(0,2) || sqName === lastMove.slice(2,4))) {
+        sq.classList.add("last-move");
+      }
+      const p = grid[sqName];
+      if (legalTargets.has(sqName)) {
+        sq.classList.add("legal");
+        if (p) sq.classList.add("has-piece");
+      }
+      if (p) {
+        const sp = document.createElement("span");
+        sp.className = (p === p.toUpperCase()) ? "piece-w" : "piece-b";
+        sp.textContent = PIECE_GLYPH[p];
+        sq.appendChild(sp);
+      }
+      if (colIdx === 0) {
+        const cr = document.createElement("span");
+        cr.className = "coord-r";
+        cr.style.color = isLight ? "#739552" : "#ebecd0";
+        cr.textContent = rank;
+        sq.appendChild(cr);
+      }
+      if (rowIdx === 7) {
+        const cf = document.createElement("span");
+        cf.className = "coord-f";
+        cf.style.color = isLight ? "#739552" : "#ebecd0";
+        cf.textContent = "abcdefgh"[fileIdx];
+        sq.appendChild(cf);
+      }
+      sq.onclick = () => onSquareClick(sqName, p);
+      el.appendChild(sq);
+    }
+  }
+}
+
+async function refreshLegal() {
+  const res = await fetch("/api/legal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fen })
+  });
+  const data = await res.json();
+  legalMoves = data.legal_moves;
+  renderBoard();
+  if (data.is_game_over) {
+    document.getElementById("status").textContent = "Game Over: " + data.result;
+  } else {
+    const turnStr = data.turn === "w" ? "White" : "Black";
+    document.getElementById("status").textContent =
+      (data.in_check ? "CHECK! " : "") + turnStr + " to move";
+  }
+  return data;
+}
+
+function applyClientMove(uci) {
+  // Ask server to validate and get updated FEN by using /api/move after client move?
+  // Simpler: use a quick local push via server legal + move endpoint or let's add /api/push!
+}
+
+async function onSquareClick(sq, piece) {
+  if (busy) return;
+  if (selectedSq) {
+    const candidates = legalMoves.filter(m => m.startsWith(selectedSq + sq));
+    if (candidates.length > 0) {
+      // Auto-promote to queen if promotion
+      const chosen = candidates.find(m => m.endsWith("q")) || candidates[0];
+      selectedSq = null;
+      await makePlayerMove(chosen);
+      return;
+    }
+  }
+  if (piece) {
+    const isWhitePiece = piece === piece.toUpperCase();
+    if ((currentTurn() === "w" && isWhitePiece) || (currentTurn() === "b" && !isWhitePiece)) {
+      selectedSq = sq;
+      renderBoard();
+      return;
+    }
+  }
+  selectedSq = null;
+  renderBoard();
+}
+
+async function makePlayerMove(uci) {
+  busy = true;
+  const res = await fetch("/api/push", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fen, uci })
+  });
+  const data = await res.json();
+  fen = data.fen;
+  legalMoves = data.legal_moves;
+  lastMove = uci;
+  historySans.push(data.san);
+  updateMovesBox();
+  renderBoard();
+  if (data.is_game_over) {
+    document.getElementById("status").textContent = "Game Over: " + data.result;
+    busy = false;
+    return;
+  }
+  busy = false;
+  await engineMove();
+}
+
+async function engineMove() {
+  if (busy) return;
+  busy = true;
+  document.getElementById("status").textContent = "Model thinking...";
+  const mode = document.getElementById("modeSel").value;
+  const sims = parseInt(document.getElementById("simsSel").value, 10);
+  const res = await fetch("/api/move", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fen, mode, simulations: sims })
+  });
+  const data = await res.json();
+  if (data.best_move) {
+    fen = data.fen;
+    legalMoves = data.legal_moves;
+    lastMove = data.best_move;
+    historySans.push(data.san);
+    updateMovesBox();
+    updateEvalUI(data);
+    renderBoard();
+  }
+  if (data.is_game_over) {
+    document.getElementById("status").textContent = "Game Over: " + data.result;
+  } else {
+    const turnStr = currentTurn() === "w" ? "White" : "Black";
+    document.getElementById("status").textContent =
+      (data.in_check ? "CHECK! " : "") + turnStr + " to move";
+  }
+  busy = false;
+}
+
+function updateEvalUI(data) {
+  const [w, d, l] = data.wdl_white;
+  document.getElementById("evalBlack").style.height = (l * 100).toFixed(1) + "%";
+  document.getElementById("evalDraw").style.height = (d * 100).toFixed(1) + "%";
+  const cp = (data.cp_white / 100).toFixed(1);
+  document.getElementById("evalLabel").textContent = (data.cp_white >= 0 ? "+" : "") + cp;
+  document.getElementById("wdlText").textContent =
+    `W: ${(w*100).toFixed(0)}% | D: ${(d*100).toFixed(0)}% | L: ${(l*100).toFixed(0)}%`;
+  document.getElementById("perfText").textContent = `${data.nodes} nodes • ${data.elapsed_ms} ms`;
+
+  const tbody = document.getElementById("topMovesBody");
+  tbody.innerHTML = "";
+  for (const m of (data.top_moves || [])) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${m.san}</b></td><td>${(m.prob*100).toFixed(1)}%</td><td>${m.visits}</td><td>${m.q.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function updateMovesBox() {
+  const lines = [];
+  for (let i = 0; i < historySans.length; i += 2) {
+    const num = Math.floor(i / 2) + 1;
+    lines.push(`${num}. ${historySans[i]} ${historySans[i+1] || ""}`);
+  }
+  document.getElementById("movesBox").textContent = lines.join("  ") || "—";
+}
+
+function flipBoard() { flipped = !flipped; renderBoard(); }
+
+async function newGame(color) {
+  playerColor = color;
+  flipped = (color === "b");
+  fen = START_FEN;
+  selectedSq = null;
+  lastMove = null;
+  historySans = [];
+  updateMovesBox();
+  await refreshLegal();
+  if (color === "b") await engineMove();
+}
+
+(async () => {
+  try {
+    const r = await fetch("/api/info");
+    const info = await r.json();
+    document.getElementById("modelMeta").textContent =
+      `${(info.parameters/1e6).toFixed(2)}M params • ${info.config.n_layers}L d=${info.config.d_model} • ${info.device.toUpperCase()}`;
+  } catch (e) {}
+  await refreshLegal();
+})();
+</script>
+</body>
+</html>

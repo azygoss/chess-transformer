@@ -1,0 +1,6 @@
+{
+  "puzzle_train_positions": 6933253,
+  "puzzle_test_count": 4705,
+  "eval_train_positions": 30007624,
+  "eval_val_positions": 30376
+}
