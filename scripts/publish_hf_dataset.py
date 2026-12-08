@@ -212,7 +212,7 @@ configs:
 
 A curated, leak-free, GPU-ready chess training and evaluation dataset containing **{n_train_total:,} training positions** plus **{n_eval_val:,} held-out Stockfish evaluation positions** and **{n_puz_test:,} held-out multi-move tactical puzzles** across 6 Elo buckets.
 
-Built from public-domain Lichess databases and used to train **[`{model_repo_id}`](https://huggingface.co/{model_repo_id})** (9.24M-parameter Board Transformer, ~2,150 Elo Searchless / ~2,835 Elo MCTS-400).
+Built from public-domain Lichess databases and used to train **[`{model_repo_id}`](https://huggingface.co/{model_repo_id})** (9.24M-parameter Board Transformer, ~2,000 Elo Searchless / ~2,695 Elo MCTS-400 vs. Stockfish 19).
 
 - **Training & Evaluation Code (GitHub):** [azygoss/chess-transformer](https://github.com/azygoss/chess-transformer)
 - **Pretrained Model Weights (Hugging Face, MIT):** [{model_repo_id}](https://huggingface.co/{model_repo_id})
