@@ -3,7 +3,7 @@
 Measures:
   1. Held-out Validation Metrics (Top-1/3/5 Policy Acc, Raw Legal Move Rate, WDL Acc/CE, Brier, CP MAE)
   2. Held-out Lichess Tactical Puzzle Suite across 6 Elo buckets (Searchless vs MCTS)
-  3. Stockfish 17.1 Match Tournament across calibrated UCI_Elo levels (Searchless vs MCTS-100 vs MCTS-400)
+  3. Stockfish 19 Match Tournament across calibrated UCI_Elo levels (Searchless vs MCTS-100 vs MCTS-400)
   4. Inference Latency & Throughput (GPU FP16 & CPU)
 """
 
@@ -29,7 +29,7 @@ from chess_transformer.encoding import encode_board, index_to_move, move_to_inde
 from chess_transformer.search import ChessEngine
 from scripts.train import evaluate_validation
 
-STOCKFISH_BIN = "/home/ubuntu/tools/stockfish/stockfish/stockfish-ubuntu-x86-64-avx2"
+STOCKFISH_BIN = "/home/ubuntu/tools/stockfish19/stockfish/stockfish-linux-x86-64-universal"
 
 # Diverse standard opening book (12 eco lines, played from both colors -> 24 balanced games/level)
 OPENING_LINES = [
@@ -191,9 +191,10 @@ def play_stockfish_match(
     mcts_sims: int = 100,
     num_games: int = 20,
     sf_time: float = 0.05,
+    stockfish_bin: str = STOCKFISH_BIN,
 ) -> Dict:
     """Play `num_games` balanced White/Black games against Stockfish at UCI_Elo=`sf_elo`."""
-    sf = chess.engine.SimpleEngine.popen_uci(STOCKFISH_BIN)
+    sf = chess.engine.SimpleEngine.popen_uci(stockfish_bin)
     sf.configure({"UCI_LimitStrength": True, "UCI_Elo": sf_elo, "Threads": 1, "Hash": 16})
 
     wins = draws = losses = 0
@@ -330,45 +331,55 @@ def main():
     parser.add_argument("--data-dir", type=str, default="/home/ubuntu/repos/chess-transformer/data")
     parser.add_argument("--out-json", type=str, default="/home/ubuntu/repos/chess-transformer/checkpoints/benchmarks.json")
     parser.add_argument("--games-per-level", type=int, default=20)
+    parser.add_argument("--stockfish-bin", type=str, default=STOCKFISH_BIN)
     parser.add_argument("--skip-stockfish", action="store_true")
+    parser.add_argument("--only-stockfish", action="store_true")
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
 
     engine = ChessEngine.from_checkpoint(args.checkpoint, device="cuda")
-    results: Dict = {
-        "checkpoint": args.checkpoint,
-        "parameters": engine.model.count_parameters(),
-        "config": engine.model.config.to_dict(),
-    }
+    if args.only_stockfish and os.path.exists(args.out_json):
+        with open(args.out_json, "r", encoding="utf-8") as f:
+            results: Dict = json.load(f)
+    else:
+        results = {
+            "checkpoint": args.checkpoint,
+            "parameters": engine.model.count_parameters(),
+            "config": engine.model.config.to_dict(),
+        }
 
-    print("[bench] 1/4 Validation set metrics...", flush=True)
-    val_path = os.path.join(args.data_dir, "val_eval.bin")
-    results["validation"] = bench_validation(engine, val_path)
-    print(f"  -> {json.dumps(results['validation'])}", flush=True)
+    if not args.only_stockfish:
+        print("[bench] 1/4 Validation set metrics...", flush=True)
+        val_path = os.path.join(args.data_dir, "val_eval.bin")
+        results["validation"] = bench_validation(engine, val_path)
+        print(f"  -> {json.dumps(results['validation'])}", flush=True)
 
-    print("[bench] 2/4 Tactical puzzle suite...", flush=True)
-    puzzles_path = os.path.join(args.data_dir, "puzzles_test.jsonl")
-    results["puzzles"] = bench_puzzles(
-        engine,
-        puzzles_path,
-        per_bucket_searchless=50 if args.quick else 200,
-        per_bucket_mcts=10 if args.quick else 40,
-        mcts_sims=100,
-    )
-    print(f"  -> Searchless overall: {results['puzzles']['searchless']['overall']}", flush=True)
-    print(f"  -> MCTS(100)  overall: {results['puzzles']['mcts']['overall']}", flush=True)
+        print("[bench] 2/4 Tactical puzzle suite...", flush=True)
+        puzzles_path = os.path.join(args.data_dir, "puzzles_test.jsonl")
+        results["puzzles"] = bench_puzzles(
+            engine,
+            puzzles_path,
+            per_bucket_searchless=50 if args.quick else 200,
+            per_bucket_mcts=10 if args.quick else 40,
+            mcts_sims=100,
+        )
+        print(f"  -> Searchless overall: {results['puzzles']['searchless']['overall']}", flush=True)
+        print(f"  -> MCTS(100)  overall: {results['puzzles']['mcts']['overall']}", flush=True)
 
-    print("[bench] 3/4 Speed & throughput...", flush=True)
-    results["speed"] = bench_speed(engine)
-    print(f"  -> {json.dumps(results['speed'])}", flush=True)
+        print("[bench] 3/4 Speed & throughput...", flush=True)
+        results["speed"] = bench_speed(engine)
+        print(f"  -> {json.dumps(results['speed'])}", flush=True)
 
     if not args.skip_stockfish:
-        print("[bench] 4/4 Stockfish 17.1 Elo matches...", flush=True)
+        sf_probe = chess.engine.SimpleEngine.popen_uci(args.stockfish_bin)
+        sf_name = sf_probe.id.get("name", "Stockfish")
+        sf_probe.quit()
+        print(f"[bench] 4/4 {sf_name} Elo matches...", flush=True)
         g = 6 if args.quick else args.games_per_level
 
         sf_searchless = []
         for elo in [1320, 1500, 1700, 1900, 2100]:
-            m = play_stockfish_match(engine, elo, mode="searchless", num_games=g)
+            m = play_stockfish_match(engine, elo, mode="searchless", num_games=g, stockfish_bin=args.stockfish_bin)
             sf_searchless.append(m)
             print(f"  -> Searchless vs SF-{elo}: +{m['wins']} ={m['draws']} -{m['losses']} ({m['score_pct']}%) est={m['est_elo']}", flush=True)
             if m["score_pct"] < 8.0:
@@ -376,21 +387,22 @@ def main():
 
         sf_mcts100 = []
         for elo in [1500, 1800, 2100, 2400]:
-            m = play_stockfish_match(engine, elo, mode="mcts", mcts_sims=100, num_games=g)
+            m = play_stockfish_match(engine, elo, mode="mcts", mcts_sims=100, num_games=g, stockfish_bin=args.stockfish_bin)
             sf_mcts100.append(m)
             print(f"  -> MCTS(100)  vs SF-{elo}: +{m['wins']} ={m['draws']} -{m['losses']} ({m['score_pct']}%) est={m['est_elo']}", flush=True)
             if m["score_pct"] < 8.0:
                 break
 
         sf_mcts400 = []
-        for elo in [1800, 2100, 2400, 2600]:
-            m = play_stockfish_match(engine, elo, mode="mcts", mcts_sims=400, num_games=max(8, g // 2))
+        for elo in [1800, 2100, 2400, 2600, 2800]:
+            m = play_stockfish_match(engine, elo, mode="mcts", mcts_sims=400, num_games=max(8, g // 2), stockfish_bin=args.stockfish_bin)
             sf_mcts400.append(m)
             print(f"  -> MCTS(400)  vs SF-{elo}: +{m['wins']} ={m['draws']} -{m['losses']} ({m['score_pct']}%) est={m['est_elo']}", flush=True)
             if m["score_pct"] < 8.0:
                 break
 
         results["stockfish"] = {
+            "engine": sf_name,
             "searchless": {
                 "matches": sf_searchless,
                 "estimated_elo": estimate_pooled_elo(sf_searchless),

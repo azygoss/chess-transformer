@@ -5,18 +5,31 @@
   <a href="https://huggingface.co/datasets/azygod/chess-transformer-37m"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Dataset%20(37M)-blue" alt="Hugging Face Dataset"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Params-9.24M-informational" alt="9.24M Parameters">
-  <img src="https://img.shields.io/badge/Searchless-2150%20Elo-orange" alt="Searchless 2150 Elo">
-  <img src="https://img.shields.io/badge/MCTS--400-2835%20Elo-red" alt="MCTS-400 2835 Elo">
+  <img src="https://img.shields.io/badge/Searchless-2000%20Elo%20(SF19)-orange" alt="Searchless 2000 Elo vs Stockfish 19">
+  <img src="https://img.shields.io/badge/MCTS--400-2695%20Elo%20(SF19)-red" alt="MCTS-400 2695 Elo vs Stockfish 19">
 </p>
 
 A compact **9.24M-parameter** dual-head 64-square Board Transformer for chess, trained from scratch on **[36.94M public Lichess positions](https://huggingface.co/datasets/azygod/chess-transformer-37m)** (30.01M Stockfish cloud evaluations + 6.93M tactical puzzles) in 7 hours on a single NVIDIA Tesla T4 (`73.62M` position-steps).
 
 Engineered to excel at **both**:
-- **Searchless (0-search / 1-ply) play:** **~2,150 ± 108 Elo** vs. Stockfish 17.1, **100.0% raw unmasked legal move rate**, **70.2%** full solve rate on held-out Lichess tactical puzzles.
-- **PUCT MCTS (Policy + WDL Value):** **~2,475 ± 128 Elo** at 100 simulations and **~2,835 ± 215 Elo** at 400 simulations vs. Stockfish 17.1.
+- **Searchless (0-search / 1-ply) play:** **~2,000 ± 94 Elo** vs. Stockfish 19, **100.0% raw unmasked legal move rate**, **70.2%** full solve rate on held-out Lichess tactical puzzles.
+- **PUCT MCTS (Policy + WDL Value):** **~2,405 ± 119 Elo** at 100 simulations and **~2,695 ± 136 Elo** at 400 simulations vs. Stockfish 19 (including 7 draws in 10 games vs. SF19-2800).
 
 <p align="center">
   <img src="assets/web_ui.png" alt="ChessTransformer 9.2M Interactive Web UI" width="820">
+</p>
+
+## Annotated Match Showcase (Stockfish 19 Full-Strength Review)
+
+**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 17.1 (2400 Elo) — 1–0 (Checkmate in 30 moves)**  
+Reviewed by **Stockfish 19 (full strength, depth 20)**: **95.5% accuracy** for ChessTransformer-9.2M (`1 !! Brilliant` on `22. Rxh7!!`, `19 ★ Best`, `0 ? Mistakes`, `0 ?? Blunders`) vs. **89.9%** for Stockfish 2400.
+
+<p align="center">
+  <a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4">
+    <img src="assets/sf19_showcase_preview.png" alt="ChessTransformer-9.2M vs Stockfish — Stockfish 19 Game Review (Click to watch 60fps MP4)" width="820">
+  </a>
+  <br>
+  <em>Click the preview above to watch the 60fps 1080p Stockfish 19 annotated match video (<a href="https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4">direct MP4</a>).</em>
 </p>
 
 ---
@@ -58,16 +71,26 @@ Engineered to excel at **both**:
 | Win-Prob Brier Score | **0.0123** |
 | Centipawn MAE (non-mate) | **80.2 cp** |
 
-### 2. Stockfish 17.1 Match Tournament (Balanced White/Black, 12 Standard Openings)
+### 2. Stockfish 19 Match Tournament (Balanced White/Black, 12 Standard Openings)
 | Mode | Pooled Elo Estimate (95% CI) | Match Results (`+W =D -L`) |
 |---|---:|---|
-| **Searchless (1-ply)** | **2,150 ± 108** | SF-1320: `+20=0-0`, SF-1500: `+19=1-0`, SF-1700: `+17=3-0`, SF-1900: `+11=6-3`, SF-2100: `+10=7-3` |
-| **MCTS (100 sims)** | **2,475 ± 128** | SF-1500: `+19=1-0`, SF-1800: `+18=1-1`, SF-2100: `+14=5-1`, SF-2400: `+11=8-1` |
-| **MCTS (400 sims)** | **2,835 ± 215** | SF-1800: `+10=0-0`, SF-2100: `+9=1-0`, SF-2400: `+9=1-0`, SF-2600: `+8=0-2` |
+| **Searchless (1-ply)** | **2,000 ± 94** | SF19-1320: `+19=1-0`, SF19-1500: `+16=4-0`, SF19-1700: `+14=4-2`, SF19-1900: `+9=8-3`, SF19-2100: `+6=6-8` |
+| **MCTS (100 sims)** | **2,405 ± 119** | SF19-1500: `+20=0-0`, SF19-1800: `+17=1-2`, SF19-2100: `+14=5-1`, SF19-2400: `+10=5-5` |
+| **MCTS (400 sims)** | **2,695 ± 136** | SF19-1800: `+10=0-0`, SF19-2100: `+8=2-0`, SF19-2400: `+6=4-0`, SF19-2600: `+6=3-1`, SF19-2800: `+0=7-3` |
 
-*Note: The MCTS-400 tournament used 10 games per Stockfish level (40 games total), resulting in a wider ±215 Elo 95% confidence interval.*
+*Note: Evaluated against official **Stockfish 19** (`sf_19`) with `UCI_LimitStrength=true` (20 balanced games/level for Searchless & MCTS-100; 10 balanced games/level for MCTS-400).*
 
-### 3. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
+### 3. Open-Source Neural Chess Models Arena (Balanced White/Black)
+| Opponent (Organization) | Our Mode | Record (`+W =D -L`) | Score |
+|---|---|---:|---:|
+| **Maia-2 Rapid 2000** (Microsoft Research / UofT) | Searchless (1-ply) | `+9 =3 -0` | **87.5%** |
+| **Maia-2 Rapid 2000** (Microsoft Research / UofT) | MCTS-200 | `+11 =0 -1` | **91.7%** |
+| **Searchless Chess 9M** (Google DeepMind) | Searchless (1-ply) | `+0 =9 -3` | **37.5%** |
+| **Searchless Chess 9M** (Google DeepMind) | MCTS-200 | `+0 =11 -1` | **45.8%** |
+| **Searchless Chess 270M** (Google DeepMind, 30× larger) | Searchless (1-ply) | `+0 =5 -3` | **31.2%** |
+| **Searchless Chess 270M** (Google DeepMind, 30× larger) | MCTS-200 | `+0 =4 -4` | **25.0%** |
+
+### 4. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
 | Rating Bucket | Searchless Full Solve (`n=200`) | Searchless 1st Move | MCTS-100 Full Solve (`n=40`) | MCTS-100 1st Move |
 |---|---:|---:|---:|---:|
 | `< 1200` | 99.0% | 99.0% | 100.0% | 100.0% |
@@ -78,7 +101,7 @@ Engineered to excel at **both**:
 | `2400+` | 26.5% | 70.0% | 35.0% | 82.5% |
 | **Overall** | **70.2%** | **83.8%** | **79.6%** | **90.4%** |
 
-### 4. Inference Speed (Tesla T4 FP16)
+### 5. Inference Speed (Tesla T4 FP16)
 | Batch / Mode | Latency | Throughput |
 |---|---:|---:|
 | Batch 1 (Searchless) | `15.46 ms` | `64.7 pos/s` |
@@ -137,7 +160,7 @@ python scripts/prepare_data.py --eval-positions 30000000 --max-puzzles 3000000
 python scripts/train.py --stage-name stage1 --max-hours 5.5 --batch-size 1024 --lr 1.5e-3
 python scripts/train.py --stage-name stage2 --resume checkpoints/stage1_best.pt --shard-prefix train_eval_ --min-depth 24 --max-hours 1.5 --lr 2e-4 --min-lr 1e-5
 
-# 3. Full benchmark suite (validation, puzzles, Stockfish 17.1 Elo, latency)
+# 3. Full benchmark suite (validation, puzzles, Stockfish 19 Elo, latency)
 python scripts/benchmark.py --checkpoint checkpoints/stage2_latest.pt
 ```
 
@@ -156,7 +179,7 @@ chess-transformer/
 ├── scripts/
 │   ├── prepare_data.py   # Lichess eval + puzzle streaming downloader & shard builder
 │   ├── train.py          # FP16 torch.compile training loop with fused AdamW + EMA
-│   ├── benchmark.py      # Validation, 6-bucket puzzle suite, Stockfish 17.1 tournament, throughput
+│   ├── benchmark.py      # Validation, 6-bucket puzzle suite, Stockfish 19 tournament, throughput
 │   ├── publish_hf.py     # Model export & Hugging Face Model Card publisher
 │   └── publish_hf_dataset.py # Dataset Parquet + shard exporter & HF Dataset Card publisher
 ├── web/

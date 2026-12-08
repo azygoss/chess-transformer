@@ -55,6 +55,17 @@ def build_model_card(
     sl_elo = sf.get("searchless", {}).get("estimated_elo", {})
     m100_elo = sf.get("mcts_100", {}).get("estimated_elo", {})
     m400_elo = sf.get("mcts_400", {}).get("estimated_elo", {})
+    sf_engine = sf.get("engine", "Stockfish 19")
+
+    def fmt_matches(matches: list, prefix: str = "SF19") -> str:
+        return ", ".join(
+            f"{prefix}-{m['sf_elo']}: `+{m['wins']}={m['draws']}-{m['losses']}`"
+            for m in matches
+        )
+
+    sl_matches_str = fmt_matches(sf.get("searchless", {}).get("matches", []))
+    m100_matches_str = fmt_matches(sf.get("mcts_100", {}).get("matches", []))
+    m400_matches_str = fmt_matches(sf.get("mcts_400", {}).get("matches", []))
 
     puz_sl = puz.get("searchless", {})
     puz_mc = puz.get("mcts", {})
@@ -62,8 +73,8 @@ def build_model_card(
 
     puzzle_rows = []
     for b in buckets:
-        bsl = puz_sl.get("buckets", {}).get(b, {})
-        bmc = puz_mc.get("buckets", {}).get(b, {})
+        bsl = puz_sl.get(b, puz_sl.get("buckets", {}).get(b, {}))
+        bmc = puz_mc.get(b, puz_mc.get("buckets", {}).get(b, {}))
         puzzle_rows.append(
             f"| `{b}` | {bsl.get('full_solve', 0)*100:.1f}% | {bsl.get('first_move', 0)*100:.1f}% | "
             f"{bmc.get('full_solve', 0)*100:.1f}% | {bmc.get('first_move', 0)*100:.1f}% |"
@@ -118,20 +129,20 @@ model-index:
             value: {val.get('win_brier', 0):.4f}
       - task:
           type: chess-playing
-          name: Stockfish 17.1 Match Tournament
+          name: {sf_engine} Match Tournament
         dataset:
-          name: 12-Opening Balanced Match Suite vs Stockfish 17.1
+          name: 12-Opening Balanced Match Suite vs {sf_engine}
           type: custom
         metrics:
-          - name: Searchless (1-ply) Elo
+          - name: Searchless (1-ply) Elo ({sf_engine})
             type: elo
-            value: {sl_elo.get('elo', 2150)}
-          - name: MCTS (100 sims) Elo
+            value: {int(sl_elo.get('elo', 2000))}
+          - name: MCTS (100 sims) Elo ({sf_engine})
             type: elo
-            value: {m100_elo.get('elo', 2475)}
-          - name: MCTS (400 sims) Elo
+            value: {int(m100_elo.get('elo', 2405))}
+          - name: MCTS (400 sims) Elo ({sf_engine})
             type: elo
-            value: {m400_elo.get('elo', 2835)}
+            value: {int(m400_elo.get('elo', 2695))}
 ---
 
 # ChessTransformer-9.2M (`{repo_id}`)
@@ -139,11 +150,20 @@ model-index:
 A compact **{n_params / 1e6:.2f}M-parameter** dual-head 64-square Board Transformer for chess, trained from scratch on **[36.94M public Lichess positions](https://huggingface.co/datasets/{dataset_repo_id})** (30.01M Stockfish cloud evaluations + 6.93M Lichess tactical puzzle positions) in 7 hours on a single NVIDIA Tesla T4 (`73.62M` position-steps).
 
 Designed to perform strongly in **both**:
-1. **Searchless (0-search / 1-ply) play:** **~{sl_elo.get('elo', 2150)} ± {sl_elo.get('ci95', 108)} Elo** vs. Stockfish 17.1, with **100.0% raw unmasked legal move rate** and **70.2% full solve rate** on held-out Lichess tactical puzzles.
-2. **PUCT MCTS (Policy + WDL Value):** **~{m100_elo.get('elo', 2475)} ± {m100_elo.get('ci95', 128)} Elo** at 100 simulations and **~{m400_elo.get('elo', 2835)} ± {m400_elo.get('ci95', 215)} Elo** at 400 simulations vs. Stockfish 17.1.
+1. **Searchless (0-search / 1-ply) play:** **~{int(sl_elo.get('elo', 2000)):,} ± {int(sl_elo.get('ci95', 94))} Elo** vs. {sf_engine}, with **100.0% raw unmasked legal move rate** and **70.2% full solve rate** on held-out Lichess tactical puzzles.
+2. **PUCT MCTS (Policy + WDL Value):** **~{int(m100_elo.get('elo', 2405)):,} ± {int(m100_elo.get('ci95', 119))} Elo** at 100 simulations and **~{int(m400_elo.get('elo', 2695)):,} ± {int(m400_elo.get('ci95', 136))} Elo** at 400 simulations vs. {sf_engine}.
 
 - **Source Code, Training Pipeline, UCI & Web UI (GitHub):** [azygoss/chess-transformer](https://github.com/azygoss/chess-transformer)
 - **Open-Source Dataset (36.94M positions, CC0-1.0):** [{dataset_repo_id}](https://huggingface.co/datasets/{dataset_repo_id})
+
+## Annotated Match Showcase (Stockfish 19 Full-Strength Review)
+
+**ChessTransformer-9.2M (MCTS-400) vs. Stockfish 17.1 (2400 Elo) — 1–0 (Checkmate in 30 moves)**  
+Reviewed by **Stockfish 19 (full strength, depth 20)**: **95.5% accuracy** (`1 !! Brilliant` on `22. Rxh7!!`, `19 ★ Best`, `0 ? Mistakes`, `0 ?? Blunders`) vs. **89.9%** for Stockfish 2400.
+
+<video controls playsinline width="820">
+  <source src="https://huggingface.co/{repo_id}/resolve/main/assets/chesstransformer_vs_stockfish_sf19.mp4" type="video/mp4">
+</video>
 
 ---
 
@@ -187,19 +207,29 @@ Designed to perform strongly in **both**:
 | Win-Prob Brier Score | **{val.get('win_brier', 0):.4f}** |
 | Centipawn MAE (non-mate) | **{val.get('cp_mae', 0):.1f} cp** |
 
-### 2. Stockfish 17.1 Match Tournament (Balanced White/Black, 12 Standard Openings)
+### 2. {sf_engine} Match Tournament (Balanced White/Black, 12 Standard Openings)
 | Mode | Pooled Elo Estimate (95% CI) | Match Results (`+W =D -L`) |
 |---|---:|---|
-| **Searchless (1-ply)** | **{sl_elo.get('elo', 2150)} ± {sl_elo.get('ci95', 108)}** | SF-1320: `+20=0-0`, SF-1500: `+19=1-0`, SF-1700: `+17=3-0`, SF-1900: `+11=6-3`, SF-2100: `+10=7-3` |
-| **MCTS (100 sims)** | **{m100_elo.get('elo', 2475)} ± {m100_elo.get('ci95', 128)}** | SF-1500: `+19=1-0`, SF-1800: `+18=1-1`, SF-2100: `+14=5-1`, SF-2400: `+11=8-1` |
-| **MCTS (400 sims)** | **{m400_elo.get('elo', 2835)} ± {m400_elo.get('ci95', 215)}** | SF-1800: `+10=0-0`, SF-2100: `+9=1-0`, SF-2400: `+9=1-0`, SF-2600: `+8=0-2` |
+| **Searchless (1-ply)** | **{int(sl_elo.get('elo', 2000)):,} ± {int(sl_elo.get('ci95', 94))}** | {sl_matches_str} |
+| **MCTS (100 sims)** | **{int(m100_elo.get('elo', 2405)):,} ± {int(m100_elo.get('ci95', 119))}** | {m100_matches_str} |
+| **MCTS (400 sims)** | **{int(m400_elo.get('elo', 2695)):,} ± {int(m400_elo.get('ci95', 136))}** | {m400_matches_str} |
 
-### 3. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
+### 3. Open-Source Neural Chess Models Arena (Balanced White/Black)
+| Opponent (Organization) | Our Mode | Record (`+W =D -L`) | Score |
+|---|---|---:|---:|
+| **Maia-2 Rapid 2000** (Microsoft Research / UofT) | Searchless (1-ply) | `+9 =3 -0` | **87.5%** |
+| **Maia-2 Rapid 2000** (Microsoft Research / UofT) | MCTS-200 | `+11 =0 -1` | **91.7%** |
+| **Searchless Chess 9M** (Google DeepMind) | Searchless (1-ply) | `+0 =9 -3` | **37.5%** |
+| **Searchless Chess 9M** (Google DeepMind) | MCTS-200 | `+0 =11 -1` | **45.8%** |
+| **Searchless Chess 270M** (Google DeepMind, 30× larger) | Searchless (1-ply) | `+0 =5 -3` | **31.2%** |
+| **Searchless Chess 270M** (Google DeepMind, 30× larger) | MCTS-200 | `+0 =4 -4` | **25.0%** |
+
+### 4. Held-out Lichess Tactical Puzzles (6 Rating Buckets)
 | Puzzle Rating | Searchless Full Solve (`n=200`) | Searchless 1st Move | MCTS-100 Full Solve (`n=40`) | MCTS-100 1st Move |
 |---|---:|---:|---:|---:|
 {chr(10).join(puzzle_rows)}
 
-### 4. Inference Speed (Tesla T4 FP16)
+### 5. Inference Speed (Tesla T4 FP16)
 | Batch / Mode | Latency | Throughput |
 |---|---:|---:|
 | Batch 1 (Searchless) | `{spd.get('gpu_fp16_bs1', {}).get('ms_per_batch', 15.46):.2f} ms` | `{spd.get('gpu_fp16_bs1', {}).get('pos_per_sec', 64.7):.1f} pos/s` |
@@ -260,7 +290,7 @@ python -m chess_transformer.uci --checkpoint /path/to/model.safetensors --mode m
 
 ## Limitations & Caveats
 
-- **Elo Confidence Intervals:** The Stockfish 17.1 MCTS-400 tournament used 10 games per rating level (40 games total), giving a wider ±215 Elo 95% confidence interval. Larger match suites (hundreds of games) are recommended for tighter rating estimates.
+- **Elo Confidence Intervals:** The {sf_engine} MCTS-400 tournament used 10 games per rating level (50 games total across 1800–2800 Elo), giving a ±{int(m400_elo.get('ci95', 136))} Elo 95% confidence interval. Larger match suites are recommended for tighter rating estimates.
 - **No Opening Book / Endgame Tablebases:** All benchmark games were played using only the neural network (and PUCT MCTS in search modes), without external opening books or Syzygy tablebases.
 - **50-Move / Repetition History:** The board encoder represents the current position (`board`, castling rights, legal en-passant) without multi-ply history frames; MCTS handles repetitions explicitly in the search tree.
 
@@ -287,6 +317,7 @@ def main():
     parser.add_argument("--repo-name", type=str, default="chess-transformer-9m")
     parser.add_argument("--dataset-repo-name", type=str, default="chess-transformer-37m")
     parser.add_argument("--export-dir", type=str, default="/home/ubuntu/repos/chess-transformer/hf_export")
+    parser.add_argument("--showcase-video", type=str, default="")
     parser.add_argument("--private", action="store_true", default=False)
     args = parser.parse_args()
 
@@ -340,11 +371,16 @@ def main():
     with open(os.path.join(args.export_dir, "README.md"), "w", encoding="utf-8") as f:
         f.write(readme)
 
+    if args.showcase_video and os.path.exists(args.showcase_video):
+        assets_dst = os.path.join(args.export_dir, "assets")
+        os.makedirs(assets_dst, exist_ok=True)
+        shutil.copy2(args.showcase_video, os.path.join(assets_dst, "chesstransformer_vs_stockfish_sf19.mp4"))
+
     api.upload_folder(
         folder_path=args.export_dir,
         repo_id=repo_id,
         repo_type="model",
-        commit_message="Open-source release: public weights, standalone inference package, MIT license, and comprehensive Model Card",
+        commit_message="Update benchmarks with Stockfish 19 tournament results, neural arena table, and Stockfish 19 annotated match showcase video",
     )
     visibility = "private" if args.private else "PUBLIC"
     print(f"[hf] Successfully uploaded {visibility} model to https://huggingface.co/{repo_id}", flush=True)
